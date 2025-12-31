@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <h2>Login</h2>
+    <input type="email" id="email" placeholder="Email" value="admin@hospital.com">
+    <input type="password" id="password" placeholder="Password" value="password123">
+    <button onclick="login()">Login</button>
+    <pre id="result"></pre>
+
+    <script>
+        function login() {
+            const email = $('#email').val();
+            const password = $('#password').val();
+            const credentials = btoa(email + ':' + password);
+
+            $.ajax({
+                url: 'http://localhost/hospital/api/login.php',
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Basic ' + credentials
+                },
+                success: function(data) {
+                    $('#result').text('Token: ' + data.token + '\n\nCopy this token to the dashboard!');
+                },
+                error: function(xhr) {
+                    $('#result').text('Error: ' + xhr.responseJSON.error);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

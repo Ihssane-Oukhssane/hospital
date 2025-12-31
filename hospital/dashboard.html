@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RBAC Dashboard</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            height: 100vh;
+            background: #f5f5f5;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 250px;
+            background: #2c3e50;
+            color: white;
+            padding: 20px 0;
+        }
+        
+        .sidebar h2 {
+            padding: 0 20px 20px;
+            border-bottom: 1px solid #34495e;
+            margin-bottom: 20px;
+        }
+        
+        .sidebar ul {
+            list-style: none;
+        }
+        
+        .sidebar li {
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .sidebar li:hover {
+            background: #34495e;
+        }
+        
+        .sidebar li.active {
+            background: #3498db;
+        }
+        
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+        
+        .page {
+            display: none;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        h1 {
+            margin-bottom: 30px;
+            color: #2c3e50;
+        }
+        
+        /* API Tester */
+        .endpoint {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #fafafa;
+        }
+        
+        .endpoint-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .endpoint-info h3 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .required-role {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #3498db;
+            color: white;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        button {
+            padding: 8px 20px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background: #2980b9;
+        }
+        
+        .response-box {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            display: none;
+        }
+        
+        .response-box.status-200 {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        
+        .response-box.status-401 {
+            background: #fff3cd;
+            border: 1px solid #ffeeba;
+            color: #856404;
+        }
+        
+        .response-box.status-403 {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .status-200 .status-badge {
+            background: #28a745;
+            color: white;
+        }
+        
+        .status-401 .status-badge {
+            background: #ffc107;
+            color: #000;
+        }
+        
+        .status-403 .status-badge {
+            background: #dc3545;
+            color: white;
+        }
+        
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        th {
+            background: #3498db;
+            color: white;
+            font-weight: 600;
+        }
+        
+        tr:hover {
+            background: #f5f5f5;
+        }
+        
+        /* Token Input */
+        .token-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #e8f4f8;
+            border-radius: 5px;
+        }
+        
+        .token-section input {
+            width: 70%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        
+        /* Switch Toggle */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+        
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: #3498db;
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        
+        .user-edit {
+            margin-top: 30px;
+        }
+        
+        .assignment-group {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 5px;
+        }
+        
+        .assignment-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .assignment-item:last-child {
+            border-bottom: none;
+        }
+        
+        .btn-save {
+            background: #27ae60;
+            margin-top: 20px;
+        }
+        
+        .btn-save:hover {
+            background: #229954;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <h2>RBAC Dashboard</h2>
+        <ul>
+            <li class="menu-item active" data-page="api-tester">API Tester</li>
+            <li class="menu-item" data-page="roles">Roles</li>
+            <li class="menu-item" data-page="permissions">Permissions</li>
+            <li class="menu-item" data-page="groups">Groups</li>
+            <li class="menu-item" data-page="users">Users</li>
+        </ul>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Page 1: API Tester -->
+        <div class="page active" id="api-tester">
+            <h1>API Endpoint Tester</h1>
+            
+            <div class="token-section">
+                <h3>Access Token</h3>
+                <input type="text" id="access-token" placeholder="Enter your Bearer token here">
+                <button onclick="clearToken()">Clear Token</button>
+            </div>
+            
+            <div id="endpoints-container">
+                <!-- Endpoint 1 -->
+                <div class="endpoint">
+                    <div class="endpoint-header">
+                        <div class="endpoint-info">
+                            <h3>View Patients List</h3>
+                            <p>GET /api/demo_endpoints.php?endpoint=view_patients</p>
+                            <span class="required-role">Requires: clinician</span>
+                        </div>
+                        <button onclick="callEndpoint('view_patients')">Call API</button>
+                    </div>
+                    <div class="response-box" id="response-view_patients"></div>
+                </div>
+
+                <!-- Endpoint 2 -->
+                <div class="endpoint">
+                    <div class="endpoint-header">
+                        <div class="endpoint-info">
+                            <h3>Create Appointment</h3>
+                            <p>GET /api/demo_endpoints.php?endpoint=create_appointment</p>
+                            <span class="required-role">Requires: admin</span>
+                        </div>
+                        <button onclick="callEndpoint('create_appointment')">Call API</button>
+                    </div>
+                    <div class="response-box" id="response-create_appointment"></div>
+                </div>
+
+                <!-- Endpoint 3 -->
+                <div class="endpoint">
+                    <div class="endpoint-header">
+                        <div class="endpoint-info">
+                            <h3>Update Billing Info</h3>
+                            <p>GET /api/demo_endpoints.php?endpoint=update_billing</p>
+                            <span class="required-role">Requires: admin</span>
+                        </div>
+                        <button onclick="callEndpoint('update_billing')">Call API</button>
+                    </div>
+                    <div class="response-box" id="response-update_billing"></div>
+                </div>
+
+                <!-- Endpoint 4 -->
+                <div class="endpoint">
+                    <div class="endpoint-header">
+                        <div class="endpoint-info">
+                            <h3>Delete User Account</h3>
+                            <p>GET /api/demo_endpoints.php?endpoint=delete_user</p>
+                            <span class="required-role">Requires: admin</span>
+                        </div>
+                        <button onclick="callEndpoint('delete_user')">Call API</button>
+                    </div>
+                    <div class="response-box" id="response-delete_user"></div>
+                </div>
+
+                <!-- Endpoint 5 -->
+                <div class="endpoint">
+                    <div class="endpoint-header">
+                        <div class="endpoint-info">
+                            <h3>View Medical Notes</h3>
+                            <p>GET /api/demo_endpoints.php?endpoint=view_medical_notes</p>
+                            <span class="required-role">Requires: clinician</span>
+                        </div>
+                        <button onclick="callEndpoint('view_medical_notes')">Call API</button>
+                    </div>
+                    <div class="response-box" id="response-view_medical_notes"></div>
+                </div>
+
+                <!-- Endpoint 6 -->
+                <div class="endpoint">
+                    <div class="endpoint-header">
+                        <div class="endpoint-info">
+                            <h3>Manage Roles</h3>
+                            <p>GET /api/demo_endpoints.php?endpoint=manage_roles</p>
+                            <span class="required-role">Requires: admin</span>
+                        </div>
+                        <button onclick="callEndpoint('manage_roles')">Call API</button>
+                    </div>
+                    <div class="response-box" id="response-manage_roles"></div>
+                </div>
+
+                <!-- Endpoint 7 -->
+                <div class="endpoint">
+                    <div class="endpoint-header">
+                        <div class="endpoint-info">
+                            <h3>Export Reports</h3>
+                            <p>GET /api/demo_endpoints.php?endpoint=export_reports</p>
+                            <span class="required-role">Requires: clinician</span>
+                        </div>
+                        <button onclick="callEndpoint('export_reports')">Call API</button>
+                    </div>
+                    <div class="response-box" id="response-export_reports"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Page 2: Roles -->
+        <div class="page" id="roles">
+            <h1>Roles Management</h1>
+            <table id="roles-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Page 3: Permissions -->
+        <div class="page" id="permissions">
+            <h1>Permissions Management</h1>
+            <table id="permissions-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Page 4: Groups -->
+        <div class="page" id="groups">
+            <h1>Permission Groups</h1>
+            <p style="margin-bottom: 20px; color: #666;">Groups bundle multiple permissions together for easier assignment to users.</p>
+            <table id="groups-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Permissions Count</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Page 5: Users -->
+        <div class="page" id="users">
+            <h1>Users Management</h1>
+            <table id="users-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+            <div class="user-edit" id="user-edit-section" style="display: none;">
+                <h2>Edit User: <span id="edit-user-name"></span></h2>
+                
+                <div class="assignment-group">
+                    <h3>Roles</h3>
+                    <div id="user-roles-list"></div>
+                </div>
+
+                <div class="assignment-group">
+                    <h3>Direct Permissions</h3>
+                    <div id="user-permissions-list"></div>
+                </div>
+
+                <div class="assignment-group">
+                    <h3>Groups</h3>
+                    <div id="user-groups-list"></div>
+                </div>
+
+                <button class="btn-save" onclick="saveUserAssignments()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost/hospital/api';
+        let currentEditUserId = null;
+        let allRoles = [];
+        let allPermissions = [];
+        let allGroups = [];
+
+        // Navigation
+        $('.menu-item').click(function() {
+            $('.menu-item').removeClass('active');
+            $(this).addClass('active');
+            
+            const page = $(this).data('page');
+            $('.page').removeClass('active');
+            $(`#${page}`).addClass('active');
+            
+            // Load data when switching pages
+            if (page === 'roles') loadRoles();
+            if (page === 'permissions') loadPermissions();
+            if (page === 'groups') loadGroups();
+            if (page === 'users') loadUsers();
+        });
+
+        // API Tester Functions
+        function callEndpoint(endpoint) {
+            const token = $('#access-token').val();
+            const responseBox = $(`#response-${endpoint}`);
+            
+            $.ajax({
+                url: `${API_BASE}/demo_endpoints.php?endpoint=${endpoint}`,
+                method: 'GET',
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                success: function(data, textStatus, xhr) {
+                    displayResponse(responseBox, data, xhr.status);
+                },
+                error: function(xhr) {
+                    displayResponse(responseBox, JSON.parse(xhr.responseText), xhr.status);
+                }
+            });
+        }
+
+        function displayResponse(box, data, status) {
+            box.removeClass('status-200 status-401 status-403');
+            box.addClass(`status-${status}`);
+            
+            const statusText = {
+                200: '200 OK',
+                401: '401 Unauthorized',
+                403: '403 Forbidden'
+            }[status] || `${status} Error`;
+            
+            box.html(`
+                <div class="status-badge">${statusText}</div>
+                <pre>${JSON.stringify(data, null, 2)}</pre>
+            `);
+            box.show();
+        }
+
+        function clearToken() {
+            $('#access-token').val('');
+            $('.response-box').hide();
+        }
+
+        // Roles
+        function loadRoles() {
+            $.get(`${API_BASE}/roles.php`, function(data) {
+                allRoles = data;
+                const tbody = $('#roles-table tbody');
+                tbody.empty();
+                data.forEach(role => {
+                    tbody.append(`
+                        <tr>
+                            <td>${role.id}</td>
+                            <td>${role.name}</td>
+                            <td>${role.description || '-'}</td>
+                        </tr>
+                    `);
+                });
+            });
+        }
+
+        // Permissions
+        function loadPermissions() {
+            $.get(`${API_BASE}/permissions.php`, function(data) {
+                allPermissions = data;
+                const tbody = $('#permissions-table tbody');
+                tbody.empty();
+                data.forEach(perm => {
+                    tbody.append(`
+                        <tr>
+                            <td>${perm.id}</td>
+                            <td>${perm.name}</td>
+                            <td>${perm.description || '-'}</td>
+                        </tr>
+                    `);
+                });
+            });
+        }
+
+        // Groups
+        function loadGroups() {
+            $.get(`${API_BASE}/groups.php`, function(data) {
+                allGroups = data;
+                const tbody = $('#groups-table tbody');
+                tbody.empty();
+                data.forEach(group => {
+                    tbody.append(`
+                        <tr>
+                            <td>${group.id}</td>
+                            <td>${group.name}</td>
+                            <td>${group.description || '-'}</td>
+                            <td>${group.permission_count}</td>
+                        </tr>
+                    `);
+                });
+            });
+        }
+
+        // Users
+        function loadUsers() {
+            $.get(`${API_BASE}/users.php`, function(data) {
+                const tbody = $('#users-table tbody');
+                tbody.empty();
+                data.forEach(user => {
+                    tbody.append(`
+                        <tr>
+                            <td>${user.id}</td>
+                            <td>${user.name}</td>
+                            <td>${user.email}</td>
+                            <td>${user.role || '-'}</td>
+                            <td><button onclick="editUser(${user.id})">Edit</button></td>
+                        </tr>
+                    `);
+                });
+            });
+        }
+
+        function editUser(userId) {
+            currentEditUserId = userId;
+            
+            // Load all reference data
+            Promise.all([
+                $.get(`${API_BASE}/users.php?id=${userId}`),
+                $.get(`${API_BASE}/roles.php`),
+                $.get(`${API_BASE}/permissions.php`),
+                $.get(`${API_BASE}/groups.php`)
+            ]).then(([userData, rolesData, permsData, groupsData]) => {
+                allRoles = rolesData;
+                allPermissions = permsData;
+                allGroups = groupsData;
+                
+                $('#edit-user-name').text(userData.name);
+                
+                // Roles
+                const userRoleIds = userData.roles.map(r => r.id);
+                let rolesHtml = '';
+                allRoles.forEach(role => {
+                    const checked = userRoleIds.includes(role.id) ? 'checked' : '';
+                    rolesHtml += `
+                        <div class="assignment-item">
+                            <span>${role.name}</span>
+                            <label class="switch">
+                                <input type="checkbox" ${checked} data-role-id="${role.id}">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    `;
+                });
+                $('#user-roles-list').html(rolesHtml);
+                
+                // Permissions
+                const userPermIds = userData.permissions.map(p => p.id);
+                let permsHtml = '';
+                allPermissions.forEach(perm => {
+                    const checked = userPermIds.includes(perm.id) ? 'checked' : '';
+                    permsHtml += `
+                        <div class="assignment-item">
+                            <span>${perm.name}</span>
+                            <label class="switch">
+                                <input type="checkbox" ${checked} data-perm-id="${perm.id}">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    `;
+                });
+                $('#user-permissions-list').html(permsHtml);
+                
+                // Groups
+                const userGroupIds = userData.groups.map(g => g.id);
+                let groupsHtml = '';
+                allGroups.forEach(group => {
+                    const checked = userGroupIds.includes(group.id) ? 'checked' : '';
+                    groupsHtml += `
+                        <div class="assignment-item">
+                            <span>${group.name}</span>
+                            <label class="switch">
+                                <input type="checkbox" ${checked} data-group-id="${group.id}">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    `;
+                });
+                $('#user-groups-list').html(groupsHtml);
+                
+                $('#user-edit-section').show();
+            });
+        }
+
+        function saveUserAssignments() {
+            // Collect selected roles
+            const roles = [];
+            $('#user-roles-list input:checked').each(function() {
+                roles.push($(this).data('role-id'));
+            });
+            
+            // Collect selected permissions
+            const permissions = [];
+            $('#user-permissions-list input:checked').each(function() {
+                permissions.push({
+                    id: $(this).data('perm-id'),
+                    allowed: 1
+                });
+            });
+            
+            // Collect selected groups
+            const groups = [];
+            $('#user-groups-list input:checked').each(function() {
+                groups.push($(this).data('group-id'));
+            });
+            
+            const token = $('#access-token').val();
+            
+            $.ajax({
+                url: `${API_BASE}/users.php?id=${currentEditUserId}`,
+                method: 'PUT',
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                contentType: 'application/json',
+                data: JSON.stringify({ roles, permissions, groups }),
+                success: function() {
+                    alert('User assignments updated successfully!');
+                    loadUsers();
+                },
+                error: function(xhr) {
+                    alert('Error: ' + (xhr.responseJSON?.error || 'Failed to update'));
+                }
+            });
+        }
+
+        // Load initial data
+        loadRoles();
+    </script>
+</body>
+</html>
